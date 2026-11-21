@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- debug/ and profile/ manifests already have it (hot reload needs it); release builds only get this one -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="swifty_companion"
         android:name="${applicationName}"
