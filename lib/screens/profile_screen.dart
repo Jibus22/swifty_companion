@@ -41,7 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Ok(:final value) => RefreshIndicator(
         // Pull down: reload while the profile stays on screen.
         onRefresh: _load,
-        child: _Profile(value),
+        child: _Profile(value, widget.api),
       ),
       Err(:final error) => _Message(
         describe(error),
@@ -68,7 +68,7 @@ const _maxLevel = 21.0;
 String _percent(double level) =>
     '${(level / _maxLevel * 100).toStringAsFixed(0)}%';
 
-class const _Profile(final User user) extends StatelessWidget {
+class const _Profile(final User user, final Api42 api) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = user.imageUrl;
@@ -80,8 +80,20 @@ class const _Profile(final User user) extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 56,
-          backgroundImage: image == null ? null : NetworkImage(image),
-          child: image == null ? const Icon(Icons.person, size: 56) : null,
+          child: image == null
+              ? const Icon(Icons.person, size: 56)
+              : ClipOval(
+                  child: Image.network(
+                    image,
+                    headers: api.authHeadersFor(image),
+                    width: 112,
+                    height: 112,
+                    fit: BoxFit.cover,
+                    // Show icon if 42's CDN error
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.person, size: 56),
+                  ),
+                ),
         ),
         const SizedBox(height: 12),
         Text(

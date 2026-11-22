@@ -60,6 +60,15 @@ class Api42({
     }
   }
 
+  /// The app token as a header, for a file on 42's CDN (the profile picture)
+  Map<String, String> authHeadersFor(String url) =>
+      switch ((Uri.tryParse(url), _token)) {
+        (Uri(scheme: 'https', host: 'cdn.intra.42.fr'), final String token) => {
+          'Authorization': 'Bearer $token',
+        },
+        _ => const {},
+      };
+
   /// GET with the app token; on 401, fetches a new token and retries once.
   Future<http.Response> _get(List<String> pathSegments) async {
     // pathSegments percent-encodes each part: a login like "a/../b" can't escape /v2/users/.
