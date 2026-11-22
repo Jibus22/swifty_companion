@@ -19,7 +19,8 @@ Future<void> main(List<String> args) async {
     stdout.writeln(switch (await api.user(args.single)) {
       Ok(:final value) =>
         'OK ${value.login}: level ${value.level42}, '
-            'location ${value.location ?? '-'}, ${value.cursus.length} cursus',
+            'location ${value.location ?? '-'}, ${value.cursus.length} cursus, '
+            '${value.skills42.length} skills, ${value.projects.length} graded projects',
       Err(error: BadJson(:final message)) => 'BAD JSON: $message',
       Err(:final error) => 'ERROR: ${error.runtimeType}',
     });

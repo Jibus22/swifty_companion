@@ -8,7 +8,7 @@ import 'package:swifty_companion/core/result.dart';
 const userJson = '''
   {"login": "jdoe", "email": "jdoe@student.42.fr", "wallet": 42,
    "correction_point": 5, "location": null, "image": {"link": null},
-   "cursus_users": []}
+   "cursus_users": [], "projects_users": []}
 ''';
 
 /// A fake 42 API: the token endpoint hands out "t1", "t2"…; [users] answers the rest.

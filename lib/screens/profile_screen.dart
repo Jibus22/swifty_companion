@@ -62,6 +62,12 @@ String describe(ApiError error) => switch (error) {
   BadJson() => 'Unexpected answer from the 42 API.',
 };
 
+/// Top of the intra's level scale.
+const _maxLevel = 21.0;
+
+String _percent(double level) =>
+    '${(level / _maxLevel * 100).toStringAsFixed(0)}%';
+
 class const _Profile(final User user) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -90,7 +96,7 @@ class const _Profile(final User user) extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
-          LinearProgressIndicator(value: (level / 21.0) % 1),
+          LinearProgressIndicator(value: level / _maxLevel),
         ] else
           const Text('Piscine only', textAlign: TextAlign.center),
         const SizedBox(height: 12),
@@ -107,9 +113,40 @@ class const _Profile(final User user) extends StatelessWidget {
           leading: const Icon(Icons.fact_check),
           title: Text('${user.correctionPoints} correction points'),
         ),
+        const _Header('Skills'),
+        if (user.skills42.isEmpty) const ListTile(title: Text('None yet')),
+        for (final skill in user.skills42)
+          ListTile(
+            title: Text(skill.name),
+            subtitle: LinearProgressIndicator(value: skill.level / _maxLevel),
+            trailing: Text(
+              '${skill.level.toStringAsFixed(2)} · ${_percent(skill.level)}',
+            ),
+          ),
+        const _Header('Projects'),
+        if (user.projects.isEmpty) const ListTile(title: Text('None yet')),
+        for (final project in user.projects)
+          ListTile(
+            leading: project.validated
+                ? const Icon(Icons.check_circle, color: Colors.green)
+                : Icon(
+                    Icons.cancel,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+            title: Text(project.name),
+            trailing: Text('${project.mark}'),
+          ),
       ],
     );
   }
+}
+
+class const _Header(final String text) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 24, bottom: 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+  );
 }
 
 class const _Message(final String text, {final VoidCallback? onRetry})
