@@ -1,30 +1,46 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:swifty_companion/api/api42.dart';
 import 'package:swifty_companion/main.dart';
 
+const userJson = '''
+  {"login": "jdoe", "email": "jdoe@student.42.fr", "wallet": 42,
+   "correction_point": 5, "location": "e1r2p3", "image": {"link": null},
+   "cursus_users": [{"cursus": {"slug": "42cursus"}, "level": 7.42}]}
+''';
+
+Future<void> search(WidgetTester tester, String text) async {
+  await tester.enterText(find.byType(TextField), text);
+  await tester.testTextInput.receiveAction(TextInputAction.search);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('a search opens the profile, or says the login does not exist', (
+    tester,
+  ) async {
+    final client = MockClient(
+      (request) async => switch (request.url.path) {
+        '/oauth/token' => http.Response('{"access_token": "t"}', 200),
+        '/v2/users/jdoe' => http.Response(userJson, 200),
+        _ => http.Response('{}', 404),
+      },
+    );
+    await tester.pumpWidget(
+      // Dependency injection: the whole app, but talking to a fake 42 API.
+      SwiftyCompanion(Api42(uid: 'uid', secret: 'secret', client: client)),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await search(tester, '  JDoe '); // trimmed and lowercased
+    expect(find.text('jdoe@student.42.fr'), findsOneWidget);
+    expect(find.text('Level 7.42'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await search(tester, 'nobody');
+    expect(find.text('No student with this login.'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
   });
 }
