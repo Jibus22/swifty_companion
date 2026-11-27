@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A magnifying glass ("search a student"), as a vector: sharp at every density.
+     The canvas is 108dp; launchers may crop anything outside the central 66dp circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Lens: a circle of radius 14 centred on (50,50), drawn as two half arcs. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,50a14,14 0,1 1,28 0a14,14 0,1 1,-28 0"
+        android:strokeWidth="6"
+        android:strokeColor="#FFFFFF" />
+    <!-- Handle, from the lens edge at 45 degrees. -->
+    <path
+        android:pathData="M60,60L72,72"
+        android:strokeWidth="7"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>
