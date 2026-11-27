@@ -36,18 +36,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.login)),
-    body: switch (_result) {
-      null => const Center(child: CircularProgressIndicator()),
-      Ok(:final value) => RefreshIndicator(
-        // Pull down: reload while the profile stays on screen.
-        onRefresh: _load,
-        child: _Profile(value, widget.api),
-      ),
-      Err(:final error) => _Message(
-        describe(error),
-        onRetry: error is NotFound ? null : _retry,
-      ),
-    },
+    // Keeps content clear of the camera cutout and system bars (Android draws edge to edge).
+    body: SafeArea(
+      child: switch (_result) {
+        null => const Center(child: CircularProgressIndicator()),
+        Ok(:final value) => RefreshIndicator(
+          // Pull down: reload while the profile stays on screen.
+          onRefresh: _load,
+          child: _Profile(value, widget.api),
+        ),
+        Err(:final error) => _Message(
+          describe(error),
+          onRetry: error is NotFound ? null : _retry,
+        ),
+      },
+    ),
   );
 }
 
@@ -73,82 +76,92 @@ class const _Profile(final User user, final Api42 api) extends StatelessWidget {
   Widget build(BuildContext context) {
     final image = user.imageUrl;
     final level = user.level42;
-    return ListView(
-      // Scrollable even when the content is short, so pull-to-refresh always works.
+    final identity = <Widget>[
+      CircleAvatar(
+        radius: 56,
+        child: image == null
+            ? const Icon(Icons.person, size: 56)
+            : ClipOval(
+                child: Image.network(
+                  image,
+                  headers: api.authHeadersFor(image),
+                  width: 112,
+                  height: 112,
+                  fit: BoxFit.cover,
+                  // Show icon if 42's CDN error
+                  errorBuilder: (_, _, _) => const Icon(Icons.person, size: 56),
+                ),
+              ),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        user.login,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 12),
+      if (level != null) ...[
+        Text('Level ${level.toStringAsFixed(2)}', textAlign: TextAlign.center),
+        const SizedBox(height: 4),
+        LinearProgressIndicator(value: level / _maxLevel),
+      ] else
+        const Text('Piscine only', textAlign: TextAlign.center),
+      const SizedBox(height: 12),
+      ListTile(leading: const Icon(Icons.email), title: Text(user.email)),
+      ListTile(
+        leading: const Icon(Icons.place),
+        title: Text(user.location ?? 'Unavailable'),
+      ),
+      ListTile(
+        leading: const Icon(Icons.account_balance_wallet),
+        title: Text('${user.wallet} ₳'),
+      ),
+      ListTile(
+        leading: const Icon(Icons.fact_check),
+        title: Text('${user.correctionPoints} correction points'),
+      ),
+    ];
+    final details = <Widget>[
+      const _Header('Skills'),
+      if (user.skills42.isEmpty) const ListTile(title: Text('None yet')),
+      for (final skill in user.skills42)
+        ListTile(
+          title: Text(skill.name),
+          subtitle: LinearProgressIndicator(value: skill.level / _maxLevel),
+          trailing: Text(
+            '${skill.level.toStringAsFixed(2)} · ${_percent(skill.level)}',
+          ),
+        ),
+      const _Header('Projects'),
+      if (user.projects.isEmpty) const ListTile(title: Text('None yet')),
+      for (final project in user.projects)
+        ListTile(
+          leading: project.validated
+              ? const Icon(Icons.check_circle, color: Colors.green)
+              : Icon(Icons.cancel, color: Theme.of(context).colorScheme.error),
+          title: Text(project.name),
+          trailing: Text('${project.mark}'),
+        ),
+    ];
+    // Scrollable even when the content is short, so pull-to-refresh always works.
+    ListView list(List<Widget> children) => ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
-      children: [
-        CircleAvatar(
-          radius: 56,
-          child: image == null
-              ? const Icon(Icons.person, size: 56)
-              : ClipOval(
-                  child: Image.network(
-                    image,
-                    headers: api.authHeadersFor(image),
-                    width: 112,
-                    height: 112,
-                    fit: BoxFit.cover,
-                    // Show icon if 42's CDN error
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.person, size: 56),
-                  ),
-                ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          user.login,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 12),
-        if (level != null) ...[
-          Text(
-            'Level ${level.toStringAsFixed(2)}',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 4),
-          LinearProgressIndicator(value: level / _maxLevel),
-        ] else
-          const Text('Piscine only', textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        ListTile(leading: const Icon(Icons.email), title: Text(user.email)),
-        ListTile(
-          leading: const Icon(Icons.place),
-          title: Text(user.location ?? 'Unavailable'),
-        ),
-        ListTile(
-          leading: const Icon(Icons.account_balance_wallet),
-          title: Text('${user.wallet} ₳'),
-        ),
-        ListTile(
-          leading: const Icon(Icons.fact_check),
-          title: Text('${user.correctionPoints} correction points'),
-        ),
-        const _Header('Skills'),
-        if (user.skills42.isEmpty) const ListTile(title: Text('None yet')),
-        for (final skill in user.skills42)
-          ListTile(
-            title: Text(skill.name),
-            subtitle: LinearProgressIndicator(value: skill.level / _maxLevel),
-            trailing: Text(
-              '${skill.level.toStringAsFixed(2)} · ${_percent(skill.level)}',
+      children: children,
+    );
+    // Decides on the width this widget really gets.
+    return LayoutBuilder(
+      // 600dp: where Material's "compact" width (a phone in portrait) ends.
+      builder: (context, constraints) => constraints.maxWidth < 600
+          ? list([...identity, ...details])
+          // Landscape or tablet: two columns, each scrolling on its own.
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: list(identity)),
+                Expanded(child: list(details)),
+              ],
             ),
-          ),
-        const _Header('Projects'),
-        if (user.projects.isEmpty) const ListTile(title: Text('None yet')),
-        for (final project in user.projects)
-          ListTile(
-            leading: project.validated
-                ? const Icon(Icons.check_circle, color: Colors.green)
-                : Icon(
-                    Icons.cancel,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-            title: Text(project.name),
-            trailing: Text('${project.mark}'),
-          ),
-      ],
     );
   }
 }

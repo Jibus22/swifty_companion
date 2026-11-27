@@ -20,21 +20,33 @@ Future<void> search(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// The whole app against a fake 42 API, on a screen of [size] dp.
+Future<void> pumpApp(WidgetTester tester, Size size) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1; // so physical pixels = dp
+  addTearDown(tester.view.reset);
+  final client = MockClient(
+    (request) async => switch (request.url.path) {
+      '/oauth/token' => http.Response('{"access_token": "t"}', 200),
+      '/v2/users/jdoe' => http.Response(userJson, 200),
+      _ => http.Response('{}', 404),
+    },
+  );
+  await tester.pumpWidget(
+    // Dependency injection: the whole app, but talking to a fake 42 API.
+    SwiftyCompanion(Api42(uid: 'uid', secret: 'secret', client: client)),
+  );
+}
+
+// Galaxy S10e: 1080x2280 px at 2.625 px per dp.
+const portrait = Size(411, 868);
+const landscape = Size(868, 411);
+
 void main() {
   testWidgets('a search opens the profile, or says the login does not exist', (
     tester,
   ) async {
-    final client = MockClient(
-      (request) async => switch (request.url.path) {
-        '/oauth/token' => http.Response('{"access_token": "t"}', 200),
-        '/v2/users/jdoe' => http.Response(userJson, 200),
-        _ => http.Response('{}', 404),
-      },
-    );
-    await tester.pumpWidget(
-      // Dependency injection: the whole app, but talking to a fake 42 API.
-      SwiftyCompanion(Api42(uid: 'uid', secret: 'secret', client: client)),
-    );
+    await pumpApp(tester, portrait);
 
     await search(tester, '  JDoe '); // trimmed and lowercased
     expect(find.text('jdoe@student.42.fr'), findsOneWidget);
@@ -50,5 +62,15 @@ void main() {
     await search(tester, 'nobody');
     expect(find.text('No student with this login.'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets('in landscape, the profile splits into two columns', (
+    tester,
+  ) async {
+    await pumpApp(tester, landscape);
+    await search(tester, 'jdoe');
+    expect(find.byType(ListView), findsNWidgets(2));
+    // Projects sit in the right column: visible without scrolling.
+    expect(find.text('Libft'), findsOneWidget);
   });
 }
